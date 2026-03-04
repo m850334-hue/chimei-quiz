@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="主管測驗">
+    <title>奇美醫院重要單位主管測驗系統</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .quiz-card {
+            transition: all 0.3s ease;
+        }
+        .progress-bar {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        /* 防止行動端輸入時頁面縮放 */
+        input:focus {
+            font-size: 16px !important; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div id="app" class="w-full max-w-md">
+        <!-- 開始畫面 -->
+        <div id="start-screen" class="bg-white rounded-[2.5rem] shadow-2xl p-8 text-center border border-slate-200">
+            <div class="mb-8">
+                <div class="inline-block p-6 bg-blue-50 rounded-3xl mb-6 shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </div>
+                <h1 class="text-3xl font-black text-slate-800 mb-3 tracking-tight">主管姓名測驗 App</h1>
+                <p class="text-slate-500 font-medium">新人報到必備：快速認人工具</p>
+            </div>
+            
+            <div class="bg-slate-50 rounded-2xl p-6 mb-10 text-left border border-slate-200 space-y-3">
+                <div class="flex items-center space-x-2 text-blue-700 font-bold text-sm uppercase tracking-wider">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                    <span>測驗判定邏輯</span>
+                </div>
+                <p class="text-slate-600 text-sm leading-relaxed">
+                    ● 每輪 10 題，隨機出題。<br>
+                    ● <span class="text-blue-600 font-bold">必考題：1-3 題來自內外科次專科。</span><br>
+                    ● 職稱有多人時，寫出<span class="font-bold text-blue-600">任何一位姓名</span>即算答對。<br>
+                    ● 僅需填寫姓名（如：林宏榮），不需職稱。
+                </p>
+            </div>
+            
+            <button onclick="quizManager.start()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-2xl shadow-xl transition active:scale-95 text-xl tracking-[0.2em]">
+                開始測驗
+            </button>
+            <p class="mt-6 text-slate-300 text-[10px] uppercase font-bold tracking-widest text-center">Chi Mei Medical Center</p>
+        </div>
+
+        <!-- 測驗畫面 -->
+        <div id="quiz-screen" class="hidden">
+            <div class="mb-6 flex justify-between items-end px-2">
+                <div>
+                    <span id="progress-text" class="text-slate-400 font-black text-[10px] tracking-[0.2em] uppercase">Step 01/10</span>
+                    <div class="w-32 bg-slate-200 rounded-full h-1.5 mt-2">
+                        <div id="progress-bar" class="bg-blue-600 h-1.5 rounded-full progress-bar" style="width: 10%"></div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span id="score-count" class="text-3xl font-black text-blue-600 leading-none">0</span>
+                    <p class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-1">Points</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-[2rem] shadow-2xl p-8 border border-slate-100 relative overflow-hidden" id="question-container">
+                <div class="relative z-10">
+                    <div class="mb-8 space-y-6">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-black text-slate-300 uppercase tracking-widest">單位名稱</span>
+                            <h2 class="text-2xl font-black text-slate-800 leading-tight" id="dept-name">載入中...</h2>
+                        </div>
+                        
+                        <div class="w-10 h-1 bg-blue-100 rounded-full"></div>
+
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-black text-blue-300 uppercase tracking-widest">主管職稱</span>
+                            <h3 class="text-3xl font-black text-blue-600 tracking-tight" id="title-name">載入中...</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-5">
+                        <div class="relative">
+                            <input type="text" id="answer-input" 
+                                class="w-full px-5 py-4 text-xl rounded-xl border-2 border-slate-100 focus:border-blue-600 outline-none transition-all placeholder-slate-200 font-bold"
+                                placeholder="請輸入姓名" autocomplete="off" spellcheck="false">
+                        </div>
+                        
+                        <div id="feedback" class="hidden p-5 rounded-2xl flex items-center space-x-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                            <div id="feedback-icon" class="flex-shrink-0"></div>
+                            <div class="flex-grow">
+                                <p id="feedback-title" class="font-black text-base"></p>
+                                <p id="feedback-detail" class="text-xs font-medium opacity-80 leading-relaxed"></p>
+                            </div>
+                        </div>
+
+                        <button id="submit-btn" onclick="quizManager.submit()" class="w-full bg-slate-900 text-white font-black py-4 rounded-xl shadow-lg text-lg tracking-widest active:scale-95 transition">
+                            確認答案
+                        </button>
+                        <button id="next-btn" onclick="quizManager.next()" class="hidden w-full bg-blue-600 text-white font-black py-4 rounded-xl shadow-lg text-lg tracking-widest active:scale-95 transition">
+                            繼續下一題
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 結果畫面 -->
+        <div id="result-screen" class="hidden bg-white rounded-[2.5rem] shadow-2xl p-10 text-center border border-slate-100">
+            <div id="result-emoji" class="text-7xl mb-4">🏆</div>
+            <h2 class="text-2xl font-black text-slate-800 mb-1">測驗結束</h2>
+            <div class="flex items-center justify-center mb-8">
+                <span class="text-8xl font-black text-slate-900" id="final-score">0</span>
+                <span class="text-xl text-slate-300 font-bold ml-2 self-end mb-3">分</span>
+            </div>
+            
+            <p id="result-message" class="text-slate-500 mb-10 px-4 leading-relaxed font-bold"></p>
+            
+            <button onclick="quizManager.start()" class="w-full bg-blue-600 text-white font-black py-5 rounded-2xl shadow-xl transition active:scale-95 text-lg tracking-widest">
+                重新開始
+            </button>
+            <button onclick="location.reload()" class="mt-4 text-slate-400 text-xs font-bold underline">返回首頁</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 測驗資料庫
+         * 已經根據您的 Excel 檔案歸納：
+         * names：此單位該職稱下所有的正確姓名，答對其中一個即過關。
+         * isSpec: 標記為 73 (內科) 或 75 (外科) 系列。
+         */
+        const database = [
+            // 院長室相關
+            {dept: "院長室", title: "院長", names: ["林宏榮"]},
+            {dept: "院長室", title: "副院長", names: ["湯宏仁", "郭行道", "陳志成", "鄭天浚", "陳綉琴", "許建清"]},
+            {dept: "院長室", title: "醫務秘書", names: ["陳奇祥"]},
+            {dept: "院長室", title: "榮譽院長", names: ["邱仲慶"]},
+            
+            // 行政單位
+            {dept: "企劃管理部", title: "主任", names: ["陳奇祥"]},
+            {dept: "公共事務室", title: "主任", names: ["黃文良"]},
+            {dept: "人力資源部", title: "主任", names: ["李敏禎"]},
+            {dept: "會計室", title: "主任", names: ["胡雅瑩"]},
+            {dept: "醫療事務室", title: "主任", names: ["施貞伶"]},
+            {dept: "資訊室", title: "主任", names: ["王崇安"]},
+            {dept: "品質管理部", title: "部長", names: ["杜漢祥"]},
+            {dept: "品質管理部", title: "副部長", names: ["周淑蓮"]},
+
+            // 護理部
+            {dept: "護理部", title: "部長", names: ["馬淑清"]},
+            {dept: "護理部", title: "副部長", names: ["黃秋綿", "江惠英"]},
+            {dept: "護理部", title: "督導", names: ["林琪馨", "李怡珍", "李美慧", "徐富美", "許芳華", "王維那", "柯雅婷", "李穎俐"]},
+
+            // 內科部相關 (73系列) - isSpec: true
+            {dept: "內科部", title: "部長", names: ["湯宏仁"], isSpec: true},
+            {dept: "內科部", title: "副部長", names: ["王憲奕"], isSpec: true},
+            {dept: "一般內科", title: "主任", names: ["郭妍伶"], isSpec: true},
+            {dept: "心臟血管內科", title: "主任", names: ["施志遠"], isSpec: true},
+            {dept: "感染科", title: "主任", names: ["蘇柏安"], isSpec: true},
+            {dept: "胃腸肝膽科", title: "主任", names: ["馮意哲"], isSpec: true},
+            {dept: "神經內科", title: "主任", names: ["楊浚銘"], isSpec: true},
+            {dept: "血液腫瘤科", title: "主任", names: ["馮盈勳"], isSpec: true},
+            {dept: "腎臟科", title: "主任", names: ["王憲奕"], isSpec: true},
+            {dept: "內分泌新陳代謝科", title: "主任", names: ["洪晧彰"], isSpec: true},
+            {dept: "風濕免疫科", title: "主任", names: ["陳宏安"], isSpec: true},
+            {dept: "檢查室", title: "主任", names: ["馮意哲"], isSpec: true},
+
+            // 外科部相關 (75系列) - isSpec: true
+            {dept: "外科部", title: "部長", names: ["陳明鎮"], isSpec: true},
+            {dept: "外科部", title: "副部長", names: ["黃冠華"], isSpec: true},
+            {dept: "一般醫學外科", title: "主任", names: ["洪翊傑"], isSpec: true},
+            {dept: "一般及消化系外科", title: "主任", names: ["陳明鎮"], isSpec: true},
+            {dept: "大腸直腸外科", title: "主任", names: ["周家麟"], isSpec: true},
+            {dept: "神經外科", title: "主任", names: ["陳志偉"], isSpec: true},
+            {dept: "泌尿外科", title: "主任", names: ["黃冠華"], isSpec: true},
+            {dept: "整形外科", title: "主任", names: ["陳俊嘉"], isSpec: true},
+            {dept: "心臟血管外科", title: "主任", names: ["吳南鈞"], isSpec: true},
+            {dept: "骨科部", title: "部長", names: ["簡基勝"], isSpec: true},
+            {dept: "外傷科", title: "主任", names: ["鄭立勤"], isSpec: true},
+            {dept: "手術中心", title: "主任", names: ["陳俊嘉"], isSpec: true},
+
+            // 其他
+            {dept: "藥劑部", title: "部長", names: ["蘇慧真"]},
+            {dept: "營養科", title: "主任", names: ["劉美媛"]},
+            {dept: "放射腫瘤部", title: "部長", names: ["何聖佑"]},
+            {dept: "急診醫學部", title: "副院長", names: ["許建清"]},
+            {dept: "健康管理中心", title: "主任", names: ["蔡孟修"]}
+        ];
+
+        class QuizManager {
+            constructor() {
+                this.questions = [];
+                this.currentIndex = 0;
+                this.score = 0;
+                this.totalQuestions = 10;
+            }
+
+            start() {
+                const specPool = database.filter(i => i.isSpec);
+                const normalPool = database.filter(i => !i.isSpec);
+                
+                // 決定內外科題目數 (1-3題)
+                const specCount = Math.floor(Math.random() * 3) + 1;
+                const normalCount = this.totalQuestions - specCount;
+                
+                const selectedSpec = this.shuffle([...specPool]).slice(0, specCount);
+                const selectedNormal = this.shuffle([...normalPool]).slice(0, normalCount);
+                
+                this.questions = this.shuffle([...selectedSpec, ...selectedNormal]);
+                this.currentIndex = 0;
+                this.score = 0;
+                
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('result-screen').classList.add('hidden');
+                document.getElementById('quiz-screen').classList.remove('hidden');
+                this.showQuestion();
+            }
+
+            shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+            showQuestion() {
+                const q = this.questions[this.currentIndex];
+                const input = document.getElementById('answer-input');
+                document.getElementById('dept-name').innerText = q.dept;
+                document.getElementById('title-name').innerText = q.title;
+                document.getElementById('progress-text').innerText = `Step ${String(this.currentIndex + 1).padStart(2, '0')}/10`;
+                document.getElementById('progress-bar').style.width = `${((this.currentIndex + 1) / this.totalQuestions) * 100}%`;
+                
+                input.value = '';
+                input.disabled = false;
+                input.focus();
+                document.getElementById('feedback').classList.add('hidden');
+                document.getElementById('submit-btn').classList.remove('hidden');
+                document.getElementById('next-btn').classList.add('hidden');
+
+                input.onkeydown = (e) => { if (e.key === 'Enter') { if (document.getElementById('submit-btn').classList.contains('hidden')) this.next(); else this.submit(); } };
+            }
+
+            submit() {
+                const input = document.getElementById('answer-input');
+                const val = input.value.trim().replace(/\s/g, '');
+                if (!val) {
+                    input.parentElement.classList.add('shake');
+                    setTimeout(() => input.parentElement.classList.remove('shake'), 500);
+                    return;
+                }
+
+                const q = this.questions[this.currentIndex];
+                // 判斷邏輯：只要填入 names 中的任何一個名字就算對
+                const isCorrect = q.names.some(n => n.trim().replace(/\s/g, '') === val);
+                const feedback = document.getElementById('feedback');
+                const icon = document.getElementById('feedback-icon');
+                
+                input.disabled = true;
+                feedback.classList.remove('hidden');
+                
+                if (isCorrect) {
+                    this.score += 10;
+                    feedback.className = "p-5 rounded-2xl flex items-center space-x-4 bg-blue-50 text-blue-700 border-2 border-blue-100";
+                    icon.innerHTML = `<div class="bg-blue-600 p-2 rounded-xl shadow-lg"><svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></div>`;
+                    document.getElementById('feedback-title').innerText = "答對了！";
+                    document.getElementById('feedback-detail').innerText = "您記得很清楚喔。";
+                } else {
+                    feedback.className = "p-5 rounded-2xl flex items-center space-x-4 bg-red-50 text-red-700 border-2 border-red-100";
+                    icon.innerHTML = `<div class="bg-red-600 p-2 rounded-xl shadow-lg"><svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg></div>`;
+                    document.getElementById('feedback-title').innerText = "答錯了...";
+                    document.getElementById('feedback-detail').innerText = `正確答案：${q.names.join('、')}`;
+                }
+                
+                document.getElementById('submit-btn').classList.add('hidden');
+                document.getElementById('next-btn').classList.remove('hidden');
+                document.getElementById('score-count').innerText = this.score;
+            }
+
+            next() {
+                if (this.currentIndex < this.totalQuestions - 1) {
+                    this.currentIndex++;
+                    this.showQuestion();
+                } else {
+                    this.showResults();
+                }
+            }
+
+            showResults() {
+                document.getElementById('quiz-screen').classList.add('hidden');
+                document.getElementById('result-screen').classList.remove('hidden');
+                document.getElementById('final-score').innerText = this.score;
+                const msg = document.getElementById('result-message');
+                if (this.score === 100) msg.innerText = "完美！你是辦公室的主管通！";
+                else if (this.score >= 80) msg.innerText = "優秀！對醫院組織非常熟悉。";
+                else msg.innerText = "及格了，可以再練習幾次強化記憶。";
+            }
+        }
+        const quizManager = new QuizManager();
+    </script>
+</body>
+</html>[autorun]
